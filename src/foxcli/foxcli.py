@@ -124,7 +124,8 @@ class FoxCLI:
             print(e)
         except (InvalidCommandArgCount, CoercionError) as e:
             print(e)
-            print(cmd.help)
+            if cmd.help:
+                print(cmd.help)
 
     def _get_command(self, tokens: list[str]) -> ResolvedCommand:
         if not self._trie:

@@ -2,9 +2,9 @@ from inspect import Parameter, signature
 
 import pytest
 
-from src import sig_utils
-from src.consts import ANY_KWARGS
-from src.exception_classes import InvalidCommandArgCount
+from src.foxcli import sig_utils
+from src.foxcli.consts import ANY_KWARGS
+from src.foxcli.exception_classes import InvalidCommandArgCount
 
 
 def fn_with_no_args() -> None:

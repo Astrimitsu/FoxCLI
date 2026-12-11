@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from src import commandtrie as ct
+from src.foxcli import commandtrie as ct
 
 
 class DummyClass:
