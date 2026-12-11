@@ -5,9 +5,8 @@ from math import isfinite
 from types import UnionType
 from typing import get_args
 
-import f_cli.error_strings as err
-
 from . import consts
+from . import error_strings as err
 from .command_parser import ResolvedCommand, run_positional_preprocessors
 from .exception_classes import CoercionError, InvalidCommandArgCount
 from .kwarg_extractor import extract_kwargs_from_args
@@ -59,12 +58,12 @@ def str_to_float(string: str) -> float:
 def str_to_bool(string: str) -> bool:
     if string in consts.truthy_strings:
         return True
-    if string in consts.falsy_strings:
+    elif string in consts.falsy_strings:
         return False
     raise CoercionError(err.ERR_STR_NOT_TRUE_OR_FALSE.format(string))
 
 
-_COERCION_REGISTRY: frozendict = frozendict(
+_COERCION_REGISTRY: frozendict[type, Callable[[str], object]] = frozendict(
     {
         int: str_to_int,
         float: str_to_float,

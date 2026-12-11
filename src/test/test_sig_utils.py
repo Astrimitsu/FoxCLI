@@ -2,9 +2,9 @@ from inspect import Parameter, signature
 
 import pytest
 
-from f_cli import sig_utils
-from f_cli.consts import ANY_KWARGS
-from f_cli.exception_classes import InvalidCommandArgCount
+from src import sig_utils
+from src.consts import ANY_KWARGS
+from src.exception_classes import InvalidCommandArgCount
 
 
 def fn_with_no_args() -> None:
@@ -81,7 +81,7 @@ class TestAssertPositionalArgCountWithinBounds:
         (fn_with_four_args, tuple(range(20))),
         (fn_optional_positional, tuple(range(2)))
     ])
-    def test_within_bounds(self, fn, args):
+    def test_inbounds(self, fn, args):
         sig_utils.assert_positional_arg_count_within_bounds(signature(fn), args)
 
 
