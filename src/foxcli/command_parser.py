@@ -8,7 +8,7 @@ class ResolvedCommand(NamedTuple):
     fn_sig: Signature
     args: tuple[str, ...]
     kwarg_map: frozendict[str, str]
-    help: str
+    help: str | None
     preprocessor_fn: tuple[Callable, ...]
 
 
