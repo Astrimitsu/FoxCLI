@@ -67,16 +67,15 @@ def get_kwarg_param_default(
         return fn_kwargs[ANY_KWARGS]
     raise ValueError(f"Nonexistent kwarg passed through validation: {param_name}")
 
-def consume_kwarg_value(iterator: Iterator, raw_token: str) -> str:
+
+def consume_kwarg_value(iterator: Iterator, kwarg: str) -> str:
     try:
         kwarg_value = next(iterator)
         if is_kwarg(kwarg_value):
-            raise ValueError
+            raise ValueError(f"{kwarg_value} is a kwarg, not a value")
 
-    except (StopIteration, ValueError):
+    except (StopIteration, ValueError) as e:
         raise InvalidCommandArgCount(
-            error_strings.ERR_MISSING_KWARG_ARGUMENT.format(
-                raw_token
-            )  # error string doesn't match
-        )
+            error_strings.ERR_MISSING_KWARG_ARGUMENT.format(kwarg)
+        ) from e
     return kwarg_value
