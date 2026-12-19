@@ -56,9 +56,10 @@ def str_to_float(string: str) -> float:
 
 
 def str_to_bool(string: str) -> bool:
-    if string in consts.truthy_strings:
+    str_lower = string.lower()
+    if str_lower in consts.truthy_strings:
         return True
-    elif string in consts.falsy_strings:
+    elif str_lower in consts.falsy_strings:
         return False
     raise CoercionError(err.ERR_STR_NOT_TRUE_OR_FALSE.format(string))
 
