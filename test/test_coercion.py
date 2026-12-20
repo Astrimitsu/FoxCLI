@@ -47,3 +47,22 @@ class TestStrToBool:
     def test_invalid_str(self, input):
         with pytest.raises(CoercionError):
             c.str_to_bool(input)
+
+class TestStrToFloat:
+
+    @pytest.mark.parametrize("input, expected", [
+        ("1.5", 1.5),
+        ("3.333", 3.333),
+        ("-1", -1)
+    ])
+    def test_str_to_float(self, input, expected):
+        assert c.str_to_float(input) == pytest.approx(expected)
+
+    @pytest.mark.parametrize("input", [
+    "nyu",
+    "",
+    "3.3.3"
+    ])
+    def test_invalid_str(self, input):
+        with pytest.raises(CoercionError):
+            c.str_to_float(input)
