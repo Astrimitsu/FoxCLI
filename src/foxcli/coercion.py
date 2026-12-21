@@ -18,17 +18,17 @@ def coerce_arg_from_param(arg: object, param: Parameter) -> object:
         return arg
 
     annotations: tuple[type, ...] = get_param_types(param.annotation)
-    default_constructor: type = annotations[0]
+    
+    for constructor in annotations:
+        coerced_arg: object = arg
 
-    coerced_arg: object = arg
+        if isinstance(arg, str):
+            coerced_arg = coerce_string_to_obj(arg, constructor)
 
-    if isinstance(arg, str):
-        coerced_arg = coerce_string_to_obj(arg, default_constructor)
+        if isinstance(coerced_arg, annotations):
+            return coerced_arg
 
-    if isinstance(coerced_arg, annotations):
-        return coerced_arg
-
-    return default_constructor(arg)
+        return constructor(arg)
 
 
 def get_param_types(annotation: type | UnionType) -> tuple[type, ...]:
