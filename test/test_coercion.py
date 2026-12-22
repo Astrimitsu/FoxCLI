@@ -20,6 +20,7 @@ class TestCoerceArgFromParam:
         ("33", param_int, 33),
         ("C:/fox_folder", param_path, Path("C:/fox_folder")),
         ("10", param_int_or_str, 10),
+        ("foxes", param_int_or_str, "foxes"),
         ("empty", param_empty, "empty")
     ])
     def test_coerce_arg_from_param(self, input_string, param, expected):
@@ -72,3 +73,14 @@ class TestStrToFloat:
     def test_invalid_str(self, input):
         with pytest.raises(CoercionError):
             c.str_to_float(input)
+
+class TestCoerceStringToObj:
+
+    @pytest.mark.parametrize("string, constructor, expected", [
+        ("true", bool, True),
+        ("49", int, 49),
+        ("1.5", float, 1.5),
+        ("dunno", Path, "dunno")
+    ])
+    def test_coerce_string_to_obj(self, string, constructor, expected):
+        assert c.coerce_string_to_obj(string, constructor) == expected

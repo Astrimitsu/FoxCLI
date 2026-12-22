@@ -18,17 +18,28 @@ def coerce_arg_from_param(arg: object, param: Parameter) -> object:
         return arg
 
     annotations: tuple[type, ...] = get_param_types(param.annotation)
-    
+
+    exception_descriptions = []
     for constructor in annotations:
-        coerced_arg: object = arg
+        try:
+            coerced_arg: object = arg
 
-        if isinstance(arg, str):
-            coerced_arg = coerce_string_to_obj(arg, constructor)
+            if isinstance(arg, str):
+                coerced_arg = coerce_string_to_obj(arg, constructor)
 
-        if isinstance(coerced_arg, annotations):
-            return coerced_arg
+            if isinstance(coerced_arg, annotations):
+                return coerced_arg
 
-        return constructor(arg)
+            return constructor(arg)
+        except CoercionError as e:
+            exception_descriptions.append(str(e))
+        except (TypeError, ValueError):
+            exception_descriptions.append(
+                f"Invalid value '{arg}' for '{param.name}': expected {constructor.__name__}"
+            )
+    if not exception_descriptions:
+        raise CoercionError(f"Invalid value '{arg}' for '{param.name}': could not convert to {type_names}.")
+    raise CoercionError("\n".join(exception_descriptions))
 
 
 def get_param_types(annotation: type | UnionType) -> tuple[type, ...]:
