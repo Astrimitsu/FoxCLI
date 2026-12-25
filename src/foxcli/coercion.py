@@ -2,8 +2,8 @@ from collections import deque
 from collections.abc import Callable
 from inspect import BoundArguments, Parameter
 from math import isfinite
-from types import UnionType
-from typing import get_args
+from types import GenericAlias, UnionType
+from typing import get_args, get_origin
 
 from . import consts
 from . import error_strings as err
@@ -19,7 +19,7 @@ def coerce_arg_from_param(arg: object, param: Parameter) -> object:
 
     annotations: tuple[type, ...] = get_param_types(param.annotation)
 
-    exception_descriptions = []
+    exception_descriptions: list[str] = []
     for constructor in annotations:
         try:
             coerced_arg: object = arg
@@ -33,19 +33,27 @@ def coerce_arg_from_param(arg: object, param: Parameter) -> object:
             return constructor(arg)
         except CoercionError as e:
             exception_descriptions.append(str(e))
-        except (TypeError, ValueError):
+        except ValueError:
             exception_descriptions.append(
                 f"Invalid value '{arg}' for '{param.name}': expected {constructor.__name__}"
             )
-    if not exception_descriptions:
-        raise CoercionError(f"Invalid value '{arg}' for '{param.name}': could not convert to {type_names}.")
+        except TypeError:
+            exception_descriptions.append(
+                f"Unsupported type '{constructor.__name__}' for '{param.name}': requires custom coercion or a preprocessor."
+            )
     raise CoercionError("\n".join(exception_descriptions))
 
 
-def get_param_types(annotation: type | UnionType) -> tuple[type, ...]:
+def unwrap_generic(t: type | GenericAlias) -> type:
+    if isinstance(t, GenericAlias):
+        return get_origin(t)
+    return t
+
+
+def get_param_types(annotation: type | UnionType | GenericAlias) -> tuple[type, ...]:
     if isinstance(annotation, UnionType):
-        return get_args(annotation)
-    return (annotation,)
+        return tuple(unwrap_generic(a) for a in get_args(annotation))
+    return (unwrap_generic(annotation),)
 
 
 def str_to_int(string: str) -> int:
@@ -83,8 +91,12 @@ _COERCION_REGISTRY: frozendict[type, Callable[[str], object]] = frozendict(
     }
 )
 
+_UNSUPPORTED_TYPES: frozenset[type] = frozenset({list, tuple, set, frozenset})
 
 def coerce_string_to_obj(token: str, constructor: type) -> object:
+    if constructor in _UNSUPPORTED_TYPES:
+        raise TypeError
+    
     coercer: Callable | None = _COERCION_REGISTRY.get(constructor)
     if coercer:
         return coercer(token)
@@ -116,6 +128,7 @@ def run_user_coercion(
     except IndexError:
         raise InvalidCommandArgCount(err.ERR_INVALID_COMMAND_ARGCOUNT)
 
+    coerced_args.extend(token_stream)
     return coerced_args
 
 

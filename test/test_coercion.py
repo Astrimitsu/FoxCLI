@@ -1,5 +1,6 @@
 from inspect import Parameter
 from pathlib import Path
+from collections import deque
 
 import pytest
 
@@ -10,21 +11,23 @@ param_str = Parameter("a_string", Parameter.POSITIONAL_OR_KEYWORD, annotation=st
 param_int = Parameter("an_int", Parameter.KEYWORD_ONLY, annotation=int)
 param_path = Parameter("a_path", Parameter.POSITIONAL_ONLY, annotation=Path)
 param_int_or_str = Parameter("path", Parameter.VAR_POSITIONAL, annotation=int | str)
+param_list = Parameter("a_list", Parameter.KEYWORD_ONLY, annotation=list[int])
 param_empty = Parameter("no_annotation", Parameter.POSITIONAL_OR_KEYWORD)
 
 
 class TestCoerceArgFromParam:
 
-    @pytest.mark.parametrize("input_string, param, expected", [
+    @pytest.mark.parametrize("arg, param, expected", [
         ("foxes", param_str, "foxes"),
         ("33", param_int, 33),
         ("C:/fox_folder", param_path, Path("C:/fox_folder")),
         ("10", param_int_or_str, 10),
         ("foxes", param_int_or_str, "foxes"),
-        ("empty", param_empty, "empty")
+        ("empty", param_empty, "empty"),
+        ([":3", "x3"], param_list, [":3", "x3"]),
     ])
-    def test_coerce_arg_from_param(self, input_string, param, expected):
-     assert c.coerce_arg_from_param(input_string, param) == expected
+    def test_coerce_arg_from_param(self, arg, param, expected):
+     assert c.coerce_arg_from_param(arg, param) == expected
 
 
 class TestStrToInt:
@@ -84,3 +87,11 @@ class TestCoerceStringToObj:
     ])
     def test_coerce_string_to_obj(self, string, constructor, expected):
         assert c.coerce_string_to_obj(string, constructor) == expected
+
+
+def dummy_user_coercion(token_stream: deque[object], param: Parameter):
+    if isinstance(param.annotation, list):
+        coerced_tokens = []
+        coerced_tokens.append(token_stream.popleft())
+        coerced_tokens.append(token_stream.popleft())
+        return coerced_tokens
