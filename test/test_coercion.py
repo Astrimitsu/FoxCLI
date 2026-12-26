@@ -41,6 +41,15 @@ class TestStrToInt:
         with pytest.raises(CoercionError):
             c.str_to_int(input)
 
+class TestUnwrapGeneric:
+
+    @pytest.mark.parametrize("input, expected", [
+        (list[int], list),
+        (tuple[int, bool], tuple),
+        (int, int)
+    ])
+    def test_unwrap_generic(self, input, expected):
+        assert c.unwrap_generic(input) is expected
 
 class TestStrToBool:
 
