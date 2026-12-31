@@ -1,6 +1,6 @@
-from inspect import Parameter
-from pathlib import Path
 from collections import deque
+from inspect import Parameter, Signature
+from pathlib import Path
 
 import pytest
 
@@ -98,9 +98,21 @@ class TestCoerceStringToObj:
         assert c.coerce_string_to_obj(string, constructor) == expected
 
 
-def dummy_user_coercion(token_stream: deque[object], param: Parameter):
+def dummy_user_coercion(token_stream: deque[object], param: Parameter) -> object:
     if isinstance(param.annotation, list):
         coerced_tokens = []
+        print(token_stream[0])
         coerced_tokens.append(token_stream.popleft())
         coerced_tokens.append(token_stream.popleft())
         return coerced_tokens
+    return token_stream.popleft()
+
+sig_two_lists = Signature((param_list, param_list.replace(name="second_list")))
+class TestRunUserCoercion:
+
+    def test_run_user_coercion(self):
+        tokens = [1, 2, 3, 4]
+
+        res = c.run_user_coercion(tokens, sig_two_lists, dummy_user_coercion)
+
+        assert res == [[1, 2], [3, 4]]

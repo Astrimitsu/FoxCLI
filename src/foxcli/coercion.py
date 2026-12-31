@@ -1,6 +1,6 @@
 from collections import deque
-from collections.abc import Callable
-from inspect import BoundArguments, Parameter
+from collections.abc import Callable, Sequence
+from inspect import BoundArguments, Parameter, Signature
 from math import isfinite
 from types import GenericAlias, UnionType
 from typing import get_args, get_origin
@@ -17,7 +17,7 @@ def coerce_arg_from_param(arg: object, param: Parameter) -> object:
     if param.annotation is Parameter.empty:
         return arg
 
-    annotations: tuple[type, ...] = get_param_types(param.annotation)
+    annotations = get_param_types(param.annotation)
 
     exception_descriptions: list[str] = []
     for constructor in annotations:
@@ -97,7 +97,7 @@ def coerce_string_to_obj(token: str, constructor: type) -> object:
     if constructor in _UNSUPPORTED_TYPES:
         raise TypeError
     
-    coercer: Callable | None = _COERCION_REGISTRY.get(constructor)
+    coercer = _COERCION_REGISTRY.get(constructor)
     if coercer:
         return coercer(token)
     return token
@@ -114,14 +114,14 @@ def coerce_bound_args(bound_args: BoundArguments) -> BoundArguments:
 
 
 def run_user_coercion(
-    args: list[str],
-    cmd: ResolvedCommand,
+    args: Sequence[object],
+    sig: Signature,
     user_coercion: Callable[[deque[object], Parameter], object],
 ) -> list[object]:
     token_stream: deque = deque(args)
     coerced_args: list[object] = []
     try:
-        for param in cmd.fn_sig.parameters.values():
+        for param in sig.parameters.values():
             if not token_stream:
                 break
             coerced_args.append(user_coercion(token_stream, param))
@@ -141,7 +141,7 @@ def process_command_args(
     processed_args = run_positional_preprocessors(args, cmd)
 
     coerced_args = (
-        run_user_coercion(processed_args, cmd, user_coercion)
+        run_user_coercion(processed_args, cmd.fn_sig, user_coercion)
         if user_coercion
         else processed_args
     )
