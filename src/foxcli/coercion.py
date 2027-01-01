@@ -1,6 +1,7 @@
 from collections import deque
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from inspect import BoundArguments, Parameter, Signature
+from itertools import repeat
 from math import isfinite
 from types import GenericAlias, UnionType
 from typing import get_args, get_origin
@@ -49,11 +50,13 @@ def unwrap_generic(t: type | GenericAlias) -> type:
         return get_origin(t)
     return t
 
+def split_union(annotation: type | UnionType | GenericAlias) -> tuple[type | GenericAlias, ...]:
+    if isinstance(annotation, UnionType):
+        return tuple(get_args(annotation))
+    return (annotation,)
 
 def get_param_types(annotation: type | UnionType | GenericAlias) -> tuple[type, ...]:
-    if isinstance(annotation, UnionType):
-        return tuple(unwrap_generic(a) for a in get_args(annotation))
-    return (unwrap_generic(annotation),)
+    return tuple(unwrap_generic(a) for a in split_union(annotation))
 
 
 def str_to_int(string: str) -> int:
@@ -93,10 +96,11 @@ _COERCION_REGISTRY: frozendict[type, Callable[[str], object]] = frozendict(
 
 _UNSUPPORTED_TYPES: frozenset[type] = frozenset({list, tuple, set, frozenset})
 
+
 def coerce_string_to_obj(token: str, constructor: type) -> object:
     if constructor in _UNSUPPORTED_TYPES:
         raise TypeError
-    
+
     coercer = _COERCION_REGISTRY.get(constructor)
     if coercer:
         return coercer(token)
@@ -112,19 +116,35 @@ def coerce_bound_args(bound_args: BoundArguments) -> BoundArguments:
 
     return BoundArguments(bound_args.signature, cast_args)
 
+def iter_positional_params(sig: Signature) -> Iterator[Parameter]:
+    for param in sig.parameters.values():
+        if param.kind > Parameter.VAR_POSITIONAL:
+            break
+        if param.kind is Parameter.VAR_POSITIONAL:
+            yield from repeat(param)
+        yield param
 
-def run_user_coercion(
+def run_user_coercion[K: type | GenericAlias](
     args: Sequence[object],
     sig: Signature,
-    user_coercion: Callable[[deque[object], Parameter], object],
+    user_coercion: Mapping[K, Callable[[deque[object]], object]],
 ) -> list[object]:
     token_stream: deque = deque(args)
     coerced_args: list[object] = []
     try:
-        for param in sig.parameters.values():
+        for param in iter_positional_params(sig):
             if not token_stream:
                 break
-            coerced_args.append(user_coercion(token_stream, param))
+
+            coercion_fn = get_user_coercion_fn(param, user_coercion)
+
+            if coercion_fn is not None:
+                before = len(token_stream)
+                coerced_args.append(coercion_fn(token_stream))
+                if param.kind is Parameter.VAR_POSITIONAL and len(token_stream) >= before:
+                    raise RuntimeError("Infinite loop detected while running user coercion.")
+            else:
+                coerced_args.append(token_stream.popleft())
     except IndexError:
         raise InvalidCommandArgCount(err.ERR_INVALID_COMMAND_ARGCOUNT)
 
@@ -132,9 +152,24 @@ def run_user_coercion(
     return coerced_args
 
 
+def get_user_coercion_fn(
+    param: Parameter,
+    user_coercion: Mapping[type | GenericAlias, Callable[[deque[object]], object]],
+) -> Callable[[deque[object]], object] | None:
+    for t in split_union(param.annotation):
+        if t in user_coercion:
+            return user_coercion[t]
+
+        unsubscripted = get_origin(t)
+        if unsubscripted in user_coercion and unsubscripted is not None:
+            return user_coercion[unsubscripted]
+    return None
+    
+
+
 def process_command_args(
     cmd: ResolvedCommand,
-    user_coercion: Callable[[deque[object], Parameter], object] | None,
+    user_coercion: Mapping[type | GenericAlias, Callable[[deque[object]], object]] | None,
 ) -> BoundArguments:
     args, kwargs = extract_kwargs_from_args(cmd.args, cmd.fn_sig, cmd.kwarg_map)
 

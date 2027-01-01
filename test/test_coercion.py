@@ -11,7 +11,7 @@ param_str = Parameter("a_string", Parameter.POSITIONAL_OR_KEYWORD, annotation=st
 param_int = Parameter("an_int", Parameter.KEYWORD_ONLY, annotation=int)
 param_path = Parameter("a_path", Parameter.POSITIONAL_ONLY, annotation=Path)
 param_int_or_str = Parameter("path", Parameter.VAR_POSITIONAL, annotation=int | str)
-param_list = Parameter("a_list", Parameter.KEYWORD_ONLY, annotation=list[int])
+param_list = Parameter("a_list", Parameter.POSITIONAL_ONLY, annotation=list[int])
 param_empty = Parameter("no_annotation", Parameter.POSITIONAL_OR_KEYWORD)
 
 
@@ -98,14 +98,14 @@ class TestCoerceStringToObj:
         assert c.coerce_string_to_obj(string, constructor) == expected
 
 
-def dummy_user_coercion(token_stream: deque[object], param: Parameter) -> object:
-    if isinstance(param.annotation, list):
-        coerced_tokens = []
-        print(token_stream[0])
-        coerced_tokens.append(token_stream.popleft())
-        coerced_tokens.append(token_stream.popleft())
-        return coerced_tokens
-    return token_stream.popleft()
+def dummy_list_coercion(token_stream: deque[object]) -> object:
+    coerced_tokens = []
+    print(token_stream[0])
+    coerced_tokens.append(token_stream.popleft())
+    coerced_tokens.append(token_stream.popleft())
+    return coerced_tokens
+
+dummy_user_coercion = {list: dummy_list_coercion}
 
 sig_two_lists = Signature((param_list, param_list.replace(name="second_list")))
 class TestRunUserCoercion:
